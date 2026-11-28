@@ -60,6 +60,19 @@ fn write_dev(name: &[u8], data: &[u8]) -> i64 {
         }
         return data.len() as i64;
     }
+    if same(name, b"dev/wme") {
+        // 服务端（GUI）写事件：广播进每个进程自己的队列。
+        // 之前这里落到 -1，按键事件从未真正到达应用。
+        unsafe {
+            for who in 0..crate::proc::MAX_PROCS {
+                let q = (core::ptr::addr_of_mut!(WM_EV) as *mut u8).add(who * EVQ_LEN);
+                let h = (core::ptr::addr_of_mut!(WM_EV_H) as *mut usize).add(who);
+                let t = (core::ptr::addr_of_mut!(WM_EV_T) as *mut usize).add(who);
+                evq_push(q, h, t, data);
+            }
+        }
+        return data.len() as i64;
+    }
     -1
 }
 
@@ -73,9 +86,10 @@ const EVQ_LEN: usize = 1024;
 // 请求环放在启动时固定预留的 64KiB 物理区（16MiB 处），恒等映射可直接访问，
 // 不落在内核 bss 尾部——那里会被后续的页表/栈分配挤到，导致环内容被清零。
 const WM_BASE: u64 = 0x0100_0000;
-static mut WM_EV: [[u8; EVQ_LEN]; 8] = [[0; EVQ_LEN]; 8];
-static mut WM_EV_H: [usize; 8] = [0; 8];
-static mut WM_EV_T: [usize; 8] = [0; 8];
+// 槽位数必须是进程上限：少于 MAX_PROCS 时非 GUI 进程读 dev/wme 会越界
+static mut WM_EV: [[u8; EVQ_LEN]; crate::proc::MAX_PROCS] = [[0; EVQ_LEN]; crate::proc::MAX_PROCS];
+static mut WM_EV_H: [usize; crate::proc::MAX_PROCS] = [0; crate::proc::MAX_PROCS];
+static mut WM_EV_T: [usize; crate::proc::MAX_PROCS] = [0; crate::proc::MAX_PROCS];
 
 pub fn wm_init() {
     for i in 0..16 {

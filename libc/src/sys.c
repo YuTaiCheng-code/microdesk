@@ -16,7 +16,7 @@ long sys_call4(long nr, long a, long b, long c, long d) { return sc4(nr, a, b, c
 
 /* 本 OS 的编号表（与 kernel/src/syscall.rs 一致） */
 #define NR_SEND 1
-#define NR_RECV 2
+#define NR_ENDPOINT_RECV 2
 #define NR_EXIT 4
 #define NR_DEBUG 5
 #define NR_GETPID 6
@@ -44,7 +44,7 @@ long sys_call4(long nr, long a, long b, long c, long d) { return sc4(nr, a, b, c
 #define NR_CONNECT 40
 #define NR_ACCEPT 41
 #define NR_SENDTO 42
-#define NR_RECV 43
+#define NR_SOCK_RECV 43
 #define NR_RECVFROM 44
 #define NR_SOCK_TX 45
 #define NR_SOCK_RX 46
@@ -65,7 +65,7 @@ void abort(void) { sc4(NR_DEBUG, 0, 0, 0, 0); exit(134); }
 
 /* 端点消息：64 字节定长 */
 long ep_send(int slot, const void *buf) { return sc4(NR_SEND, slot, (long)buf, 0, 0); }
-long ep_recv(int slot, void *buf) { return sc4(NR_RECV, slot, (long)buf, 0, 0); }
+long ep_recv(int slot, void *buf) { return sc4(NR_ENDPOINT_RECV, slot, (long)buf, 0, 0); }
 long ep_try_recv(int slot, void *buf) { return sc4(NR_TRY_RECV, slot, (long)buf, 0, 0); }
 
 long fs_list(long idx, char *buf, long len) { return sc4(NR_FS_LIST, idx, (long)buf, len, 0); }
@@ -108,7 +108,7 @@ long sock_accept(long fd) { return sc4(NR_ACCEPT, fd, 0, 0, 0); }
 long sock_sendto(long fd, unsigned int ip, long port, const void *buf, long len) {
     return sc4(NR_SENDTO, fd, (long)ip, port, ((long)len << 32) | (unsigned long)(unsigned int)(unsigned long)buf);
 }
-long sock_recv(long fd, void *buf, long cap) { return sc4(NR_RECV, fd, (long)buf, cap, 0); }
+long sock_recv(long fd, void *buf, long cap) { return sc4(NR_SOCK_RECV, fd, (long)buf, cap, 0); }
 long sock_recvfrom(long fd, void *buf, long cap, void *src) { return sc4(NR_RECVFROM, fd, (long)buf, cap, (long)src); }
 long sock_tx(long fd) { return sc4(NR_SOCK_TX, fd, 0, 0, 0); }
 long sock_rx(long fd) { return sc4(NR_SOCK_RX, fd, 0, 0, 0); }

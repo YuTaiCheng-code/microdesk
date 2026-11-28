@@ -1275,11 +1275,14 @@ fn draw_cursor() {
 fn repaint() {
     unsafe { CUR_OX = -1000 }; // 整屏重绘，光标的旧背景作废
     draw_wallpaper();
+    // 重绘期间也要抽键盘：PS/2 只有一个字节缓冲，几十毫秒不读就会丢扫描码
+    poll_input();
     let app_active = unsafe { ACTIVE_APP };
     for z in 0..WIN_COUNT {
         let idx = unsafe { ZORDER[z] };
         let focused = app_active < 0 && unsafe { FOCUS } == idx && z == WIN_COUNT - 1;
         draw_window(idx, focused);
+        poll_input();
     }
     for i in 0..APP_MAX {
         let a = unsafe { APPS[i] };
@@ -1287,6 +1290,7 @@ fn repaint() {
             draw_app_window(&a, app_active == i as i32);
         }
     }
+    poll_input();
     draw_taskbar();
     draw_start_menu();
     cursor_paint();
@@ -2388,6 +2392,8 @@ fn cv_save(path: &[u8]) -> i64 {
 fn cv_blit(a: &AppWin, cx: i32, cy: i32) {
     unsafe {
         for y in 0..CV_H as i32 {
+            // 画布整块重绘要几十毫秒，期间不抽键盘就会在 i8042 丢扫描码
+            if y % 24 == 0 { poll_input(); }
             let mut x = 0i32;
             while x < CV_W as i32 {
                 let col = CANVAS[(y as usize) * CV_W + x as usize];
@@ -2462,6 +2468,7 @@ fn draw_app_window(a: &AppWin, focused: bool) {
             let mut px_ = cx + t.x;
             let sc = t.scale as i32;
             for k in 0..t.n as usize {
+                if k % 8 == 0 { poll_input(); }
                 text_scaled(px_, cy + t.y, t.s[k], col, sc);
                 px_ += FONT_W as i32 * sc;
             }
@@ -3263,7 +3270,8 @@ fn shell_send(cmd: &[u8]) {
     let n = cmd.len().min(63);
     msg[..n].copy_from_slice(&cmd[..n]);
     unsafe {
-        sys3(SYS_SEND, CAP_SH_IN, msg.as_ptr() as u64, 0);
+        let r = sys3(SYS_SEND, CAP_SH_IN, msg.as_ptr() as u64, 0);
+        if r != 0 { serial(b"gui: sh-send failed\n"); }
     }
 }
 

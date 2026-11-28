@@ -802,7 +802,8 @@ pub extern "C" fn rust_dispatch(frame: *mut TrapFrame) -> *mut TrapFrame {
                 procs()[c].ticks += 1;
             }
             crate::proc::wake_expired();
-            crate::vfs::wm_probe("pit");
+            // 注意：wm_probe 只在调试 WM 环时临时接上，别常驻在 PIT 里——
+            // 每个 tick 打一行会把串口刷爆，日志上百 MB，还会拖慢 GUI。
         }
         13 | 14 => fault(f),
         _ => {

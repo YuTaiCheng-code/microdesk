@@ -302,7 +302,7 @@ pub extern "C" fn kmain(magic: u32, info: u32) -> ! {
     proc::set_app_module(bi.modules[0].start, bi.modules[0].end);
     // pid 7: app —— 纯用户态应用，只经 /dev/wm、/dev/wme 向图形服务器开窗
     if bi.module_count >= 1 {
-        match proc::spawn(b"none0", &bi.modules[0], 0, &[]) {
+        match proc::spawn(b"calc", &bi.modules[0], 6, &[]) {
             Ok(_) => {}
             Err(e) => kprint!("[kernel] warn: spawn app failed: {}\n", e),
         }
@@ -315,7 +315,7 @@ pub extern "C" fn kmain(magic: u32, info: u32) -> ! {
         match proc::spawn(b"paint", &bi.modules[0], 7, &[]) { Ok(_) => {}, Err(e) => kprint!("[kernel] warn: spawn paint failed: {}\n", e) }
     }
     if bi.module_count >= 1 {
-        match proc::spawn(b"exectest", &bi.modules[0], 11, &[]) { Ok(_) => {}, Err(e) => kprint!("[kernel] warn: spawn exectest failed: {}\n", e) }
+        match proc::spawn(b"note", &bi.modules[0], 10, &[]) { Ok(_) => {}, Err(e) => kprint!("[kernel] warn: spawn exectest failed: {}\n", e) }
     }
     if bi.module_count >= 1 {
         match proc::spawn(b"fork", &bi.modules[0], 8, &[]) {
