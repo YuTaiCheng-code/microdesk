@@ -19,6 +19,9 @@
 依赖：`rustc`（`x86_64-unknown-none` target）、`gcc`（交叉编译用户态 C 部分）、`grub-mkrescue`、`xorriso`、`mtools`、`dosfstools`、`qemu-system-x86_64`。
 
 ```bash
+bash scripts/build.sh        # 一键：检查依赖 → 建 FAT16 盘 → 编内核/用户态 → 打 ISO
+bash scripts/build.sh --run  # 编完直接进 QEMU
+
 make iso        # 产出 build/microkernel.iso 与 16MB FAT16 系统盘 build/disk.img
 make run        # QEMU 启动（串口输出到 stdout）
 bash scripts/run_test.sh   # 回归套件（串口断言 + 宿主侧文件系统校验 + 截图断言）
