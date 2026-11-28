@@ -22,6 +22,11 @@ pub const USER_BASE: u64 = 0x4000_0000;
 pub const USER_WINDOW: u64 = 0x0040_0000; // 4 MiB
 pub const USER_END: u64 = USER_BASE + USER_WINDOW;
 
+/// 共享对象(.so)窗口：落在镜像窗口尾部（1 MiB 内靠后的 256 KiB），
+/// 镜像实际装载末尾目前约 0x400B_D4F8，两者不重叠。
+pub const USER_SO_BASE: u64 = 0x400C_0000;
+pub const USER_SO_SIZE: u64 = 0x0004_0000;
+
 /// 镜像只映射前 1 MiB；再单独映射栈区；中间留空给设备 MMIO。
 pub const USER_IMAGE_WINDOW: u64 = 0x0010_0000;
 /// 用户栈 16 KiB（GUI 的画图和命令处理都比较吃栈）

@@ -88,6 +88,8 @@ pub const SYS_SPAWN_APP: u64 = 60;
 /// 设置/读取"下一个应用的参数串"（bsh 传文件名给 Notepad 用）
 pub const SYS_SET_ARGV: u64 = 61;
 pub const SYS_GET_ARGV: u64 = 62;
+/// 装载共享对象(.so)：DL_OPEN(name, namelen) -> 装载基址（失败返回负值）
+pub const SYS_DL_OPEN: u64 = 63;
 
 pub const E_TIMEOUT: i64 = -2;
 
@@ -164,9 +166,46 @@ pub fn handle(f: &mut TrapFrame) {
         SYS_SPAWN_APP => sys_spawn_app(a0, a1, a2, a3),
         SYS_SET_ARGV => sys_set_argv(cur, a0, a1),
         SYS_GET_ARGV => sys_get_argv(a0, a1),
+        SYS_DL_OPEN => sys_dl_open(cur, a0, a1),
         _ => E_NOSYS,
     };
     f.rax = ret as u64;
+}
+
+/// 把磁盘上的 ET_DYN 共享对象装进调用者的 .so 窗口并做完相对重定位。
+/// 符号解析（dlsym）在用户态做：这里只负责"映射 + 修正地址"。
+fn sys_dl_open(cur: usize, name_ptr: u64, name_len: u64) -> i64 {
+    let (name, nlen) = match take_name(name_ptr, name_len) {
+        Some(v) => v,
+        None => return E_INVAL,
+    };
+    let b = file_buf();
+    let n = crate::vfs::read(&name[..nlen], b);
+    if n <= 0 {
+        return -1;
+    }
+    let pml4 = crate::proc::procs()[cur].pml4;
+    match crate::elf::load_shared(
+        pml4,
+        b.as_ptr() as u64,
+        b.as_ptr() as u64 + n as u64,
+        crate::proc::USER_SO_BASE,
+        crate::proc::USER_SO_SIZE,
+    ) {
+        Ok(s) => {
+            crate::kprint!(
+                "[elf] so loaded base={:#x} end={:#x} relocs={}\n",
+                s.base,
+                s.end,
+                s.relocs
+            );
+            s.base as i64
+        }
+        Err(e) => {
+            crate::kprint!("[elf] so load failed: {}\n", e);
+            -2
+        }
+    }
 }
 
 fn sys_net_submit(cur: usize, opb: u64, a: u64, ptr: u64, len: u64) -> i64 {

@@ -316,6 +316,7 @@ pub extern "C" fn kmain(magic: u32, info: u32) -> ! {
     }
     if bi.module_count >= 1 {
         match proc::spawn(b"note", &bi.modules[0], 10, &[]) { Ok(_) => {}, Err(e) => kprint!("[kernel] warn: spawn exectest failed: {}\n", e) }
+        match proc::spawn(b"dyn", &bi.modules[0], 12, &[]) { Ok(_) => {}, Err(e) => kprint!("[kernel] warn: spawn dyn failed: {}\n", e) }
     }
     if bi.module_count >= 1 {
         match proc::spawn(b"fork", &bi.modules[0], 8, &[]) {
@@ -327,7 +328,7 @@ pub extern "C" fn kmain(magic: u32, info: u32) -> ! {
 
     crate::vfs::wm_init();
     kprint!("[kernel] wm canary set\n");
-    kprint!("[kernel] system calls: 52 (IPC 3 + dev 5 + fs 5 + fd 5 + fb/time 4 + misc)\n");
+    kprint!("[kernel] system calls: 53 (IPC 3 + dev 5 + fs 5 + fd 5 + fb/time 4 + misc)\n");
 
     // 用户态测试：root 发 5 次请求，server 回 5 次应答，probe 触发越权访问，driver 验证设备，
     // 最后 gui 接管键盘/屏幕，进入桌面。

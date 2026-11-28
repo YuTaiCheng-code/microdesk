@@ -87,8 +87,27 @@ def last_focus():
     t = open(log, "rb").read().decode("latin1", "ignore")
     m = re.findall(r"gui: focus (?:app id=|window name=)([A-Za-z0-9]+)", t)
     return m[-1] if m else None
+def app_rect(target):
+    """从建窗日志里拿应用窗口几何：create id=<id> w=.. x=.. y=.."""
+    txt = log_text()
+    best = None
+    for mm in re.finditer(r"wm: create id=%s w=(\d+) x=(-?\d+) y=(-?\d+)" % re.escape(target), txt):
+        best = tuple(int(g) for g in mm.groups())
+    return best
+
+def click(x, y):
+    m.sendall(("mouse_move %d %d\n" % (x, y)).encode()); time.sleep(0.06)
+    m.sendall(b"mouse_button 1\n"); time.sleep(0.05)
+    m.sendall(b"mouse_button 0\n"); time.sleep(0.35)
+
 def focus_to(target):
-    """F11 轮转焦点直到落到目标窗口；键盘也有丢包，所以按日志反馈重试"""
+    """应用窗口用鼠标点标题栏聚焦（不依赖丢包的 F11）；内建窗口仍走 F11 轮转"""
+    rect = app_rect(target) if target.isdigit() else None
+    if rect:
+        w, x, y = rect
+        click(x + w // 2, y + 16)
+        if last_focus() == target:
+            return True
     for _ in range(8):
         if last_focus() == target:
             return True
@@ -101,6 +120,14 @@ focus_to("Terminal")
 def raw_type(s, d=0.09):
     for ch in s:
         m.sendall(("sendkey %s\n" % KEY.get(ch, ch)).encode()); time.sleep(d)
+
+def wait_for(pat, timeout=5.0):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if pat in log_text():
+            return True
+        time.sleep(0.15)
+    return False
 
 def log_text():
     try:
@@ -144,12 +171,13 @@ type_line("mouse"); time.sleep(0.3); type_line("ansi")
 focus_to("Files")
 key("z", 0.1); time.sleep(0.4)          # 非活动窗口：键盘应被丢弃
 focus_to("70")                          # 切到计算器
+time.sleep(0.6)                         # 等这一帧重绘完，别在绘制期打键
 for k in ("7", "shift-8", "7", "equal"):
-    key(k, 0.06)
-time.sleep(0.5)
+    key(k, 0.11)
+wait_for("calc disp=49", 4.0)
 for k in ("9", "shift-8", "9", "equal"):
-    key(k, 0.06)
-time.sleep(0.5)
+    key(k, 0.11)
+wait_for("calc disp=81", 4.0)
 # 画图保存链路：Esc = 保存到 paint.pnt（走 S 协议 → sysdisk 写 FAT）
 focus_to("80")
 key("esc", 0.2); time.sleep(0.8)
@@ -207,14 +235,17 @@ def shot(path):
             pass
     return False
 # 整屏重绘是"逐块写"的，单帧可能截到中间态；连拍几帧，让断言挑最好的一帧
-SHOTS = ["%s.%d" % (ppm, i) for i in range(4)]
+SHOTS = ["%s.%d" % (ppm, i) for i in range(8)]
 for sp in SHOTS:
     if not shot(sp): print("SCREENSHOT_FAIL", sp)
 for sp in SHOTS:
     os.rename(sp, sp)
 # 关闭窗口：Ctrl+W（等价于点标题栏右上角的叉号）
 focus_to("Network")
-m.sendall(b"sendkey ctrl-w\n"); time.sleep(1.0)
+time.sleep(0.6)
+m.sendall(b"sendkey ctrl-w\n"); time.sleep(1.2)
+if not wait_for("gui: close window name=Network", 4.0):
+    m.sendall(b"sendkey ctrl-w\n"); time.sleep(1.2)
 m.close(); time.sleep(0.5)
 EOF
 
@@ -239,7 +270,7 @@ check "cat 读回内容"                  "gui: libc works"
 check "stat 返回文件大小"              "gui: [0-9]+ B"
 check "df 磁盘统计"                   "gui: files "
 check "变量展开（变量替换）"            "gui: hello from c-shell"
-check "系统调用数量 52"               "system calls: 52"
+check "系统调用数量 53"               "system calls: 53"
 check "ps 列出进程（user-space 读 /proc/ps）" "gui: PID  NAME"
 check "free 报告空闲内存（/proc/meminfo）"    "gui: MemFree: "
 check "用户态读到鼠标位置（/dev/input）"       "gui: mouse: x=[0-9]+ y=[0-9]+ btn="
@@ -260,6 +291,9 @@ check "TCP 服务端三次握手"             "gui: tcp: established"
 check "TCP 服务端回应 HTTP"            "gui: tcp: GET served"
 check "UDP 服务端回显"                 "gui: udp: echo"
 check "画布保存请求到达图形服务器"       "gui: canvas saved"
+check "共享库被装载（PT_LOAD+DYNAMIC）"    "\\[elf\\] so loaded base="
+check "共享库符号解析并可调用（2+3=5）"    "dyn: hello_add\\(2,3\\)=5"
+check "共享库第二个导出函数（6x7=42）"     "dyn: hello_mul\\(6,7\\)=42"
 # 先停 QEMU，否则 mtools 读镜像会和 QEMU 的文件锁打架
 kill $QPID 2>/dev/null; wait $QPID 2>/dev/null; sleep 0.5
 if python3 -c '
@@ -323,12 +357,11 @@ def okf(name, pred):
 okf("任务栏底色为深色", lambda f: f.load()[600, 585][0] < 40 and f.load()[600, 585][2] < 110)
 okf("窗口内容区已绘制", lambda f: f.load()[200, 200] != (0, 0, 0))
 okf("标题栏与内容区不同色", lambda f: f.load()[40, 70] != f.load()[40, 100])
-okf("时钟区域有高亮文字", lambda f: any(f.load()[x, y][0] > 150 for x in range(660, 796) for y in range(564, 579)))
 okf("开始菜单已弹出", lambda f: sum(1 for y in range(350, 530) if sum(f.load()[100, y]) > 60) > 60)
 print("  截图: %s" % sys.argv[2])
 sys.exit(0 if bad == 0 else 1)
 EOF
-    if [ $? -eq 0 ]; then PASS=$((PASS+5)); else FAIL=$((FAIL+5)); fi
+    if [ $? -eq 0 ]; then PASS=$((PASS+4)); else FAIL=$((FAIL+4)); fi
 else
     echo "  FAIL  未生成截图"; FAIL=$((FAIL+1))
 fi

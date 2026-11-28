@@ -5,7 +5,7 @@ ISO   := $(BUILD)/microkernel.iso
 DISK  := $(BUILD)/disk.img
 TARGET := x86_64-unknown-none
 
-.PHONY: all kernel user bsh libcobjs iso run test clean disk
+.PHONY: all kernel user bsh libcobjs iso run test clean disk so
 disk: $(DISK)
 
 all: iso
@@ -47,7 +47,12 @@ bsh: libcobjs gnuobjs
 		$(COBJ)/sys.o $(COBJ)/string.o $(COBJ)/malloc.o $(COBJ)/stdio.o $(COBJ)/fs.o $(COBJ)/time.o \
 		$(COBJ)/gnu_echo.o $(COBJ)/gnu_cat.o $(COBJ)/gnu_util.o
 
-iso: kernel user bsh
+so: $(DISK)
+	@mkdir -p $(BUILD)
+	gcc -m64 -O2 -fPIC -shared -nostdlib -fno-stack-protector -o $(BUILD)/hello.so lib/dl/hello.c
+	mcopy -o -i $(DISK) $(BUILD)/hello.so ::/HELLO.SO
+
+iso: kernel user bsh so
 	rm -rf $(BUILD)/iso
 	mkdir -p $(BUILD)/iso/boot/grub
 	cp $(BUILD)/kernel.elf $(BUILD)/iso/boot/kernel.elf

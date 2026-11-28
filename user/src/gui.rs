@@ -1413,6 +1413,10 @@ fn wm_create(id: u32, w: i32, h: i32, title: &[u8]) {
                     wk -= 1;
                     serial(&[wd[wk]]);
                 }
+                serial(b" x=");
+                log_num(b"", a.x);
+                serial(b" y=");
+                log_num(b"", a.y);
                 serial(b"\n");
                 return;
             }

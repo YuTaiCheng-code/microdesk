@@ -13,6 +13,7 @@ mod art;
 mod note;
 mod calc;
 mod gui;
+mod dynlink;
 
 use core::arch::asm;
 use core::panic::PanicInfo;
@@ -259,6 +260,7 @@ pub extern "C" fn _start(arg: u64, argv: u64) -> ! {
         9 => pipe_exec_demo(),
         10 => note::app_main(0),
         11 => exec_demo(),
+        12 => dynlink::run(),
         _ => gui::gui_main(),
     }
 }

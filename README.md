@@ -31,6 +31,7 @@ qemu-system-x86_64 -cdrom microdesk-0.1.0-x86_64.iso -m 256
 - **文件系统**：系统盘 FAT16（ATA PIO），支持多级目录、8.3 短名、读写删除；另有 AHCI(SATA) 与 NVMe(exFAT) 通路。
 - **网络**：用户态协议栈，ARP/ICMP/UDP/TCP 与 socket 接口。
 - **进程与内存**：每进程独立地址空间（四级页表）、16KiB 内核栈、能力槽授权、抢占式调度（PIT 100Hz）。
+- **动态链接（实验性）**：内核按 `PT_DYNAMIC` 装载 ET_DYN 共享对象，处理 `R_X86_64_RELATIVE/GLOB_DAT/JUMP_SLOT`；用户态自己解析 `.dynsym` 做 `dlsym`。示例库 `lib/dl/hello.c` 编出 `HELLO.SO` 放在系统盘，`dyn` 应用开机即调用它并把结果打到串口。
 
 ## 构建与运行
 
@@ -65,4 +66,4 @@ docs/      文档与截图
 
 ## 状态
 
-可用但不是成品：键盘事件投递、部分应用的输入回显、Paint 的保存链路仍在收尾。欢迎 issue。
+可用但不是成品：动态链接只支持"一个 .so + 静态符号绑定"，`DT_NEEDED` 依赖链、符号版本、TLS、构造函数还没做。回归套件 `scripts/run_test.sh` 当前 48 项全绿（含 FAT16/卷标、Paint 落盘、`.so` 装载与调用）。欢迎 issue。
