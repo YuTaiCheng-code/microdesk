@@ -1,0 +1,7 @@
+build/
+*.iso
+*.img
+*.ppm
+*.log
+target/
+**/target/

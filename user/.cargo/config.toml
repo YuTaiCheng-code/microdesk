@@ -1,0 +1,11 @@
+[build]
+target = "x86_64-unknown-none"
+
+[target.x86_64-unknown-none]
+rustflags = [
+    "-C", "linker=rust-lld",
+    "-C", "link-arg=-Tlink.ld",
+    "-C", "link-arg=--nostdlib",
+    "-C", "link-arg=-no-pie",
+    "-C", "relocation-model=static",
+]
