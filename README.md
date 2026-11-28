@@ -4,6 +4,14 @@
 
 严格说它**不是微内核**：文件系统、进程调度、驱动发现、IPC 核心都在内核里，只有图形与网络协议栈这类"重活"被推到用户态，用能力约束的通道访问硬件。按分类更接近**混合内核（hybrid kernel）**——和 Windows NT、XNU 的思路一致，而不是 L4/seL4 那种把文件系统也搬到用户态的纯微内核。
 
+## 下载
+
+预编译 ISO：[Releases](https://github.com/YuTaiCheng-code/microdesk/releases) → `microdesk-*-x86_64.iso`
+
+```bash
+qemu-system-x86_64 -cdrom microdesk-0.1.0-x86_64.iso -m 256
+```
+
 ## 现在能做什么
 
 - **启动到桌面**：VBE 800×600×32 线性帧缓冲，任务栏、开始菜单、时钟、可拖动/可关闭的窗口。
